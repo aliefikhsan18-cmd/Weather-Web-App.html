@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Weather Web App</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface2: #273549;
+      --border: #334155;
+      --accent: #38bdf8;
+      --accent2: #7dd3fc;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --danger: #f87171;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 32px 16px 60px;
+    }
+
+    /* ── Header ── */
+    .app-header {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .app-header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--accent);
+      letter-spacing: -.02em;
+    }
+
+    .app-header p {
+      color: var(--muted);
+      font-size: .9375rem;
+      margin-top: 6px;
+    }
+
+    /* ── Search Bar ── */
+    .search-wrap {
+      max-width: 560px;
+      margin: 0 auto 32px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .search-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 18px;
+      font-size: 1rem;
+      color: var(--text);
+      outline: none;
+      transition: border-color .2s;
+    }
+    .search-input::placeholder { color: var(--muted); }
+    .search-input:focus { border-color: var(--accent); }
+
+    .btn {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 12px;
+      font-size: .9375rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .2s, transform .1s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { opacity: .85; }
+    .btn:active { transform: scale(.97); }
+
+    .btn-search { background: var(--accent); color: #0f172a; }
+    .btn-refresh { background: var(--surface2); color: var(--text); border: 1.5px solid var(--border); }
+
+    /* ── Loading / Error ── */
+    .status-msg {
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      font-size: .9375rem;
+    }
+
+    .error-msg {
+      text-align: center;
+      padding: 16px 24px;
+      background: rgba(248,113,113,.1);
+      border: 1px solid var(--danger);
+      border-radius: 12px;
+      color: var(--danger);
+      max-width: 560px;
+      margin: 0 auto;
+    }
+
+    /* ── Main Content ── */
+    .weather-content {
+      max-width: 900px;
+      margin: 0 auto;
+      display: none;
+      flex-direction: column;
+      gap: 24px;
+    }
+    .weather-content.visible { display: flex; }
+
+    /* ── Current Weather Card ── */
+    .current-card {
+      background: linear-gradient(135deg, #1e3a5f 0%, #1e293b 100%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .current-location {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+    }
+
+    .current-datetime {
+      font-size: .8125rem;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    .current-temp {
+      font-size: 4rem;
+      font-weight: 300;
+      line-height: 1;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .current-condition {
+      font-size: 1.1rem;
+      color: var(--text);
+      margin-bottom: 16px;
+    }
+
+    .current-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: .875rem;
+      color: var(--muted);
+    }
+
+    .stat-item .stat-icon { font-size: 1rem; }
+    .stat-item span { color: var(--text); font-weight: 500; }
+
+    .current-icon {
+      font-size: 6rem;
+      text-align: center;
+      line-height: 1;
+    }
+
+    /* ── Section Title ── */
+    .section-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      margin-bottom: 14px;
+    }
+
+    /* ── 24H Scroll ── */
+    .hourly-scroll {
+      overflow-x: auto;
+      padding-bottom: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--border) transparent;
+    }
+
+    .hourly-row {
+      display: flex;
+      gap: 10px;
+      width: max-content;
+    }
+
+    .hour-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      text-align: center;
+      min-width: 80px;
+      transition: border-color .2s, background .2s;
+    }
+
+    .hour-card.current-hour {
+      border-color: var(--accent);
+      background: rgba(56,189,248,.08);
+    }
+
+    .hour-time { font-size: .75rem; color: var(--muted); margin-bottom: 8px; }
+    .hour-icon { font-size: 1.5rem; margin-bottom: 6px; }
+    .hour-temp { font-size: .9375rem; font-weight: 600; color: var(--text); }
+    .hour-rain { font-size: .75rem; color: var(--accent2); margin-top: 4px; }
+
+    /* ── Info Grid ── */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+      gap: 12px;
+    }
+
+    .info-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .info-tile .tile-label {
+      font-size: .75rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+
+    .info-tile .tile-icon { font-size: 1.4rem; }
+
+    .info-tile .tile-value {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .info-tile .tile-sub {
+      font-size: .8125rem;
+      color: var(--muted);
+    }
+
+    /* Rain bar */
+    .rain-bar-wrap { margin-top: 4px; }
+    .rain-bar-bg {
+      background: var(--border);
+      border-radius: 100px;
+      height: 5px;
+      width: 100%;
+    }
+    .rain-bar-fill {
+      height: 5px;
+      border-radius: 100px;
+      background: var(--accent);
+      transition: width .6s ease;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 560px) {
+      .current-card { grid-template-columns: 1fr; }
+      .current-icon { display: none; }
+      .current-temp { font-size: 3rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="app-header">
+    <h1>🌤 Weather App</h1>
+    <p>Masukkan kota atau lokasi untuk melihat cuaca terkini</p>
+  </div>
+
+  <!-- Search -->
+  <div class="search-wrap">
+    <input
+      type="text"
+      class="search-input"
+      id="locationInput"
+      placeholder="Contoh: Jakarta, London, New York..."
+    />
+    <button class="btn btn-search" onclick="fetchWeather()">
+      🔍 Cari
+    </button>
+    <button class="btn btn-refresh" onclick="refreshWeather()" id="refreshBtn" style="display:none">
+      🔄
+    </button>
+  </div>
+
+  <!-- Status -->
+  <div id="statusMsg" class="status-msg">Masukkan lokasi untuk memulai.</div>
+  <div id="errorMsg" class="error-msg" style="display:none"></div>
+
+  <!-- Weather Content -->
+  <div class="weather-content" id="weatherContent">
+
+    <!-- Current -->
+    <div class="current-card">
+      <div>
+        <div class="current-location" id="curLocation">—</div>
+        <div class="current-datetime" id="curDatetime">—</div>
+        <div class="current-temp" id="curTemp">—</div>
+        <div class="current-condition" id="curCondition">—</div>
+        <div class="current-stats">
+          <div class="stat-item">
+            <span class="stat-icon">💧</span>
+            Kelembaban: <span id="curHumidity">—</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-icon">💨</span>
+            Angin: <span id="curWind">—</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-icon">👁</span>
+            Visibilitas: <span id="curVisibility">—</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-icon">🌡</span>
+            Terasa: <span id="curFeels">—</span>
+          </div>
+        </div>
+      </div>
+      <div class="current-icon" id="curIcon">🌤</div>
+    </div>
+
+    <!-- Detail Tiles -->
+    <div>
+      <div class="section-title">Detail Cuaca</div>
+      <div class="info-grid">
+        <div class="info-tile">
+          <div class="tile-label">Kemungkinan Hujan</div>
+          <div class="tile-icon">🌧</div>
+          <div class="tile-value" id="tileRain">—</div>
+          <div class="rain-bar-wrap">
+            <div class="rain-bar-bg">
+              <div class="rain-bar-fill" id="rainBar" style="width:0%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="info-tile">
+          <div class="tile-label">Kecepatan Angin</div>
+          <div class="tile-icon">💨</div>
+          <div class="tile-value" id="tileWind">—</div>
+          <div class="tile-sub">km/h</div>
+        </div>
+        <div class="info-tile">
+          <div class="tile-label">Tekanan Udara</div>
+          <div class="tile-icon">🌀</div>
+          <div class="tile-value" id="tilePressure">—</div>
+          <div class="tile-sub">hPa</div>
+        </div>
+        <div class="info-tile">
+          <div class="tile-label">Titik Embun</div>
+          <div class="tile-icon">🌫</div>
+          <div class="tile-value" id="tileDew">—</div>
+          <div class="tile-sub">°C</div>
+        </div>
+        <div class="info-tile">
+          <div class="tile-label">Tutupan Awan</div>
+          <div class="tile-icon">☁️</div>
+          <div class="tile-value" id="tileClouds">—</div>
+          <div class="tile-sub">%</div>
+        </div>
+        <div class="info-tile">
+          <div class="tile-label">UV Index</div>
+          <div class="tile-icon">☀️</div>
+          <div class="tile-value" id="tileUV">—</div>
+          <div class="tile-sub" id="tileUVlabel">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 24 Jam -->
+    <div>
+      <div class="section-title">24 Jam ke Depan</div>
+      <div class="hourly-scroll">
+        <div class="hourly-row" id="hourlyRow"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ⚠️ Ganti dengan API Key kamu dari https://www.visualcrossing.com/
+    const API_KEY = 'T8GXMYYM6MH2J346QHX5X9MRN';
+
+    let lastLocation = '';
+
+    const statusMsg   = document.getElementById('statusMsg');
+    const errorMsg    = document.getElementById('errorMsg');
+    const weatherContent = document.getElementById('weatherContent');
+    const refreshBtn  = document.getElementById('refreshBtn');
+
+    function showError(msg) {
+      errorMsg.textContent = msg;
+      errorMsg.style.display = 'block';
+      statusMsg.style.display = 'none';
+      weatherContent.classList.remove('visible');
+    }
+
+    function clearError() {
+      errorMsg.style.display = 'none';
+    }
+
+    function setLoading(on) {
+      statusMsg.textContent = on ? '⏳ Mengambil data cuaca...' : '';
+      statusMsg.style.display = on ? 'block' : 'none';
+    }
+    async function fetchWeather() {
+   
+  // Tampilkan loading spinner
+  statusMsg.innerHTML = '⏳ Sedang mengambil data cuaca untuk <strong>' + loc + '</strong>...';
+  statusMsg.style.display = 'block';
+  weatherContent.classList.remove('visible');
+
+      try {
+        const url = `https://weather.visualcrossing.com/VisualCrossingWebServices/rest/services/timeline/${encodeURIComponent(loc)}?unitGroup=metric&key=${API_KEY}&contentType=json&include=hours,current`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Lokasi tidak ditemukan atau API key salah (${res.status})`);
+        const data = await res.json();
+        renderWeather(data);
+        refreshBtn.style.display = 'flex';
+      } catch (e) {
+        showError('❌ ' + e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function refreshWeather() {
+      if (lastLocation) {
+        document.getElementById('locationInput').value = lastLocation;
+        fetchWeather();
+      }
+    }
+
+    // Enter key
+    document.getElementById('locationInput').addEventListener('keydown', e => {
+      if (e.key === 'Enter') fetchWeather();
+    });
+
+    function conditionIcon(icon, precip) {
+      if (!icon) return '🌡';
+      if (icon.includes('snow'))        return '❄️';
+      if (icon.includes('rain') || precip > 50) return '🌧';
+      if (icon.includes('thunder'))     return '⛈';
+      if (icon.includes('fog'))         return '🌫';
+      if (icon.includes('wind'))        return '💨';
+      if (icon.includes('cloudy') || icon.includes('overcast')) return '☁️';
+      if (icon.includes('partly-cloudy-day'))   return '⛅';
+      if (icon.includes('partly-cloudy-night')) return '🌙';
+      if (icon.includes('clear-day'))   return '☀️';
+      if (icon.includes('clear-night')) return '🌙';
+      return '🌡';
+    }
+
+    function uvLabel(uv) {
+      if (uv <= 2) return 'Rendah';
+      if (uv <= 5) return 'Sedang';
+      if (uv <= 7) return 'Tinggi';
+      if (uv <= 10) return 'Sangat Tinggi';
+      return 'Ekstrem';
+    }
+
+    function renderWeather(data) {
+      const cur   = data.currentConditions;
+      const today = data.days[0];
+      const now   = new Date();
+
+      // Current card
+      document.getElementById('curLocation').textContent =
+        data.resolvedAddress || data.address;
+      document.getElementById('curDatetime').textContent =
+        now.toLocaleDateString('id-ID', { weekday:'long', year:'numeric', month:'long', day:'numeric' })
+        + ' · ' + now.toLocaleTimeString('id-ID', { hour:'2-digit', minute:'2-digit' });
+      document.getElementById('curTemp').textContent      = Math.round(cur.temp) + '°C';
+      document.getElementById('curCondition').textContent = cur.conditions || '—';
+      document.getElementById('curIcon').textContent      = conditionIcon(cur.icon, cur.precipprob);
+      document.getElementById('curHumidity').textContent  = cur.humidity + '%';
+      document.getElementById('curWind').textContent      = Math.round(cur.windspeed) + ' km/h';
+      document.getElementById('curVisibility').textContent = cur.visibility + ' km';
+      document.getElementById('curFeels').textContent     = Math.round(cur.feelslike) + '°C';
+
+      // Tiles
+      const rain = Math.round(cur.precipprob ?? today.precipprob ?? 0);
+      document.getElementById('tileRain').textContent     = rain + '%';
+      document.getElementById('rainBar').style.width      = rain + '%';
+      document.getElementById('tileWind').textContent     = Math.round(cur.windspeed);
+      document.getElementById('tilePressure').textContent = Math.round(cur.pressure);
+      document.getElementById('tileDew').textContent      = Math.round(cur.dew);
+      document.getElementById('tileClouds').textContent   = Math.round(cur.cloudcover);
+      document.getElementById('tileUV').textContent       = cur.uvindex ?? '—';
+      document.getElementById('tileUVlabel').textContent  = uvLabel(cur.uvindex);
+
+      // Hourly — ambil jam sekarang hingga 24 jam ke depan
+      const hourlyRow = document.getElementById('hourlyRow');
+      hourlyRow.innerHTML = '';
+
+      const nowHour = now.getHours();
+      const allHours = [
+        ...(data.days[0]?.hours || []),
+        ...(data.days[1]?.hours || [])
+      ];
+
+      // Tampilkan 6 jam sebelum dan 18 jam sesudah
+      const startIdx = Math.max(0, nowHour - 6);
+      const hours24  = allHours.slice(startIdx, startIdx + 24);
+
+      hours24.forEach(h => {
+        const hh   = parseInt(h.datetime.split(':')[0]);
+        const isCur = (hh === nowHour && allHours.indexOf(h) < 24);
+        const div  = document.createElement('div');
+        div.className = 'hour-card' + (isCur ? ' current-hour' : '');
+        div.innerHTML = `
+          <div class="hour-time">${isCur ? 'Skrg' : h.datetime.slice(0,5)}</div>
+          <div class="hour-icon">${conditionIcon(h.icon, h.precipprob)}</div>
+          <div class="hour-temp">${Math.round(h.temp)}°C</div>
+          <div class="hour-rain">💧 ${Math.round(h.precipprob ?? 0)}%</div>
+        `;
+        hourlyRow.appendChild(div);
+      });
+
+      weatherContent.classList.add('visible');
+    }
+  </script>
+
+</body>
+</html>
